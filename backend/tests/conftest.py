@@ -1,5 +1,5 @@
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -63,7 +63,8 @@ def client():
         cycle = Cycle(
             machine_id=running.id,
             user_name="Alex Morgan",
-            start_time=datetime.utcnow() - timedelta(minutes=10),
+            start_time=datetime.now(timezone.utc).replace(tzinfo=None)
+            - timedelta(minutes=10),
             duration_minutes=30,
             status=CycleStatus.ACTIVE,
         )

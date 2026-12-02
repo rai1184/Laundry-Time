@@ -6,8 +6,14 @@ def test_list_machines_includes_cycle_time_and_user_queue(client):
     assert machines["W-101"]["status"] == "Available"
     assert machines["W-102"]["remaining_minutes"] == 20
     assert machines["W-102"]["queue_count"] == 1
+    assert machines["W-102"]["queue_position"] == 1
     assert machines["W-102"]["reservation_id"] == client.existing_reservation_id
     assert machines["D-101"]["status"] == "Maintenance"
+
+    details = client.get("/api/machines/2")
+    assert details.status_code == 200
+    assert details.json()["cycles"][0]["id"] == client.active_cycle_id
+    assert details.json()["reservations"][0]["user_name"] == "Casey Park"
 
 
 def test_start_cycle_updates_available_machine_and_rejects_conflict(client):
@@ -40,6 +46,30 @@ def test_complete_cycle_updates_cycle_and_machine(client):
 
     repeated = client.put(f"/api/cycles/complete/{client.active_cycle_id}")
     assert repeated.status_code == 409
+
+
+def test_available_machine_is_reserved_for_the_next_person_in_queue(client):
+    client.put(f"/api/cycles/complete/{client.active_cycle_id}")
+
+    skipped = client.post(
+        "/api/cycles/start",
+        json={"machine_number": "W-102", "user_name": "Jamie Davis"},
+    )
+    assert skipped.status_code == 409
+
+    next_person = client.post(
+        "/api/cycles/start",
+        json={"machine_number": "W-102", "user_name": "Casey Park"},
+    )
+    assert next_person.status_code == 201
+
+    machine = client.get(
+        "/api/machines",
+        params={"user_name": "Casey Park"},
+    ).json()[1]
+    assert machine["status"] == "In Use"
+    assert machine["queue_count"] == 0
+    assert machine["reservation_id"] is None
 
 
 def test_reservations_can_be_joined_and_left_by_their_owner(client):

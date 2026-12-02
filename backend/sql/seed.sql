@@ -1,7 +1,7 @@
 USE dorm_laundry_db;
 
 INSERT INTO machines (machine_number, type, floor_number, status)
-SELECT sample.machine_number, sample.type, 1, sample.status
+SELECT machine_seed.machine_number, machine_seed.type, 1, machine_seed.status
 FROM (
     SELECT 'W-101' AS machine_number, 'Washer' AS type, 'Available' AS status
     UNION ALL SELECT 'W-102', 'Washer', 'In Use'
@@ -11,9 +11,9 @@ FROM (
     UNION ALL SELECT 'D-102', 'Dryer', 'In Use'
     UNION ALL SELECT 'D-103', 'Dryer', 'Available'
     UNION ALL SELECT 'D-104', 'Dryer', 'In Use'
-) AS sample
+) AS machine_seed
 WHERE NOT EXISTS (
-    SELECT 1 FROM machines WHERE machine_number = sample.machine_number
+    SELECT 1 FROM machines WHERE machine_number = machine_seed.machine_number
 );
 
 INSERT INTO cycles (machine_id, user_name, start_time, duration_minutes, status)
@@ -41,16 +41,16 @@ WHERE machine.machine_number = 'D-104'
   );
 
 INSERT INTO reservations (machine_id, user_name)
-SELECT machine.id, queue.user_name
+SELECT machine.id, reservation_seed.user_name
 FROM (
     SELECT 'W-102' AS machine_number, 'Casey Park' AS user_name
     UNION ALL SELECT 'W-102', 'Riley Chen'
     UNION ALL SELECT 'W-103', 'Jamie Davis'
     UNION ALL SELECT 'D-102', 'Jordan Kim'
-) AS queue
-JOIN machines AS machine ON machine.machine_number = queue.machine_number
+) AS reservation_seed
+JOIN machines AS machine ON machine.machine_number = reservation_seed.machine_number
 WHERE NOT EXISTS (
     SELECT 1
     FROM reservations
-    WHERE machine_id = machine.id AND user_name = queue.user_name
+    WHERE machine_id = machine.id AND user_name = reservation_seed.user_name
 );

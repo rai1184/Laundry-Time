@@ -21,7 +21,7 @@ A web application concept for helping students check dormitory laundry-room avai
 - **Database:** MySQL 8+
 - **Data access and validation:** SQLAlchemy, Pydantic, MySQL Connector/Python
 
-## Planned project structure
+## Project structure
 
 ```text
 .

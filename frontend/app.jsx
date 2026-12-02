@@ -20,6 +20,7 @@ function mapMachine(record) {
     status: record.status,
     remaining: record.remaining_minutes,
     queue: record.queue_count,
+    queuePosition: record.queue_position,
     activeCycleId: record.active_cycle_id,
     activeUserName: record.active_user_name,
     reservationId: record.reservation_id,
@@ -48,6 +49,7 @@ function Icon({ name, size = 20 }) {
     bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></>,
     chevron: <path d="m9 18 6-6-6-6" />,
     plus: <><path d="M12 5v14M5 12h14" /></>,
+    remove: <path d="M5 12h14" />,
     check: <path d="m5 12 4 4L19 6" />,
     sparkles: <><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z" /><path d="m19 14 1.2 2.8L23 18l-2.8 1.2L19 22l-1.2-2.8L15 18l2.8-1.2L19 14Z" /></>,
   };
@@ -59,6 +61,7 @@ function MachineCard({ machine, onAction, pending }) {
   const inUse = machine.status === "In Use";
   const maintenance = machine.status === "Maintenance";
   const ownCycle = inUse && machine.activeUserName === CURRENT_USER_NAME;
+  const isNextInQueue = machine.status === "Available" && machine.queuePosition === 1;
   const actionLabel = maintenance
     ? "Unavailable"
     : inUse
@@ -67,7 +70,21 @@ function MachineCard({ machine, onAction, pending }) {
         : machine.reservationId
           ? "Leave queue"
           : "Join queue"
-      : "Start cycle";
+      : machine.reservationId && !isNextInQueue
+        ? "Leave queue"
+        : machine.queue > 0 && !isNextInQueue
+          ? "Queue in progress"
+          : "Start cycle";
+  const waitingBehindOthers = machine.status === "Available"
+    && machine.queue > 0
+    && !isNextInQueue;
+  const actionIcon = actionLabel === "Complete cycle"
+    ? "check"
+    : actionLabel === "Leave queue"
+      ? "remove"
+      : inUse
+        ? "plus"
+        : "chevron";
 
   return (
     <article className={`machine-card${inUse ? " machine-card-active" : ""}`}>
@@ -95,6 +112,10 @@ function MachineCard({ machine, onAction, pending }) {
           </div>
         ) : maintenance ? (
           <span className="machine-note">Temporarily unavailable</span>
+        ) : machine.status === "Available" && machine.queuePosition ? (
+          <span className="machine-note">
+            {isNextInQueue ? "You’re next in line" : `Queue position ${machine.queuePosition}`}
+          </span>
         ) : machine.queue > 0 ? (
           <span className="machine-note">{machine.queue} {machine.queue === 1 ? "person" : "people"} waiting</span>
         ) : (
@@ -102,13 +123,13 @@ function MachineCard({ machine, onAction, pending }) {
         )}
         <button
           className={`machine-action${inUse ? " action-quiet" : ""}`}
-          disabled={maintenance || pending}
+          disabled={maintenance || pending || (waitingBehindOthers && !machine.reservationId)}
           onClick={() => onAction(machine)}
           aria-label={`${actionLabel} on ${machine.id}`}
           title={maintenance ? "This machine is being serviced" : undefined}
         >
           {pending ? "Please wait…" : actionLabel}
-          {!maintenance && <Icon name={ownCycle ? "check" : inUse ? "plus" : "chevron"} size={16} />}
+          {!maintenance && <Icon name={actionIcon} size={16} />}
         </button>
       </div>
     </article>
@@ -156,7 +177,11 @@ export default function App() {
     setPendingMachineId(machine.id);
     setNotice(null);
     try {
-      if (machine.status === "Available") {
+      if (machine.status === "Available" && machine.reservationId && machine.queuePosition !== 1) {
+        const query = new URLSearchParams({ user_name: CURRENT_USER_NAME });
+        await apiRequest(`/reservations/${machine.reservationId}?${query}`, { method: "DELETE" });
+        setNotice({ message: `You left the queue for ${machine.id}.` });
+      } else if (machine.status === "Available") {
         await apiRequest("/cycles/start", {
           method: "POST",
           body: JSON.stringify({

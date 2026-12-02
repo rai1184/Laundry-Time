@@ -11,6 +11,7 @@ class MachineSummary(BaseModel):
     status: str
     remaining_minutes: int | None
     queue_count: int
+    queue_position: int | None
     active_cycle_id: int | None
     active_user_name: str | None
     reservation_id: int | None
