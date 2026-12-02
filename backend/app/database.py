@@ -9,12 +9,11 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
-DATABASE_URL = os.getenv("DATABASE_URL")
-if not DATABASE_URL:
-    raise RuntimeError(
-        "DATABASE_URL is not configured. Copy backend/.env.example to backend/.env "
-        "and set your MySQL credentials."
-    )
+local_database_path = Path(__file__).resolve().parents[1] / "laundry.db"
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    f"sqlite+pysqlite:///{local_database_path.as_posix()}",
+)
 
 engine_options = {"pool_pre_ping": True}
 if DATABASE_URL.startswith("sqlite"):
@@ -22,7 +21,14 @@ if DATABASE_URL.startswith("sqlite"):
 
 engine = create_engine(DATABASE_URL, **engine_options)
 
-if DATABASE_URL.startswith("mysql"):
+if engine.dialect.name == "sqlite":
+    @event.listens_for(engine, "connect")
+    def enable_sqlite_foreign_keys(connection, _record):
+        cursor = connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+elif engine.dialect.name == "mysql":
     @event.listens_for(engine, "connect")
     def set_mysql_session_timezone(connection, _record):
         cursor = connection.cursor()

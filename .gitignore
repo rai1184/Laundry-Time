@@ -13,6 +13,7 @@ __pycache__/
 node_modules/
 frontend/build/
 frontend/dist/
+backend/laundry.db
 
 # Local environment variables and secrets
 .env

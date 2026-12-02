@@ -1,3 +1,39 @@
+from sqlalchemy import create_engine, func, select
+from sqlalchemy.orm import sessionmaker
+
+from app.demo_data import initialize_demo_database
+from app.models import Cycle, Machine, MachineStatus, Reservation
+
+
+def test_local_sqlite_database_seeds_once_and_preserves_existing_data():
+    local_engine = create_engine("sqlite+pysqlite:///:memory:")
+    local_session = sessionmaker(bind=local_engine)
+    try:
+        initialize_demo_database(local_engine)
+        initialize_demo_database(local_engine)
+
+        with local_session() as db:
+            assert db.scalar(select(func.count(Machine.id))) == 8
+            assert db.scalar(select(func.count(Cycle.id))) == 3
+            assert db.scalar(select(func.count(Reservation.id))) == 4
+            washer = db.scalar(
+                select(Machine).where(Machine.machine_number == "W-101")
+            )
+            washer.status = MachineStatus.MAINTENANCE
+            db.commit()
+
+        initialize_demo_database(local_engine)
+
+        with local_session() as db:
+            washer = db.scalar(
+                select(Machine).where(Machine.machine_number == "W-101")
+            )
+            assert washer.status == MachineStatus.MAINTENANCE
+            assert db.scalar(select(func.count(Machine.id))) == 8
+    finally:
+        local_engine.dispose()
+
+
 def test_list_machines_includes_cycle_time_and_user_queue(client):
     response = client.get("/api/machines", params={"user_name": "Casey Park"})
 
