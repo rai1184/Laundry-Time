@@ -1,0 +1,5 @@
+fastapi>=0.110,<1
+mysql-connector-python>=8.3
+python-dotenv>=1.0
+sqlalchemy>=2.0,<3
+uvicorn[standard]>=0.29

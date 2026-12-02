@@ -1,16 +1,30 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { apiRequest } from "./api.js";
 import "./design.css";
 
-const initialMachines = [
-  { id: "W-101", type: "Washer", floor: "1st floor", status: "Available", queue: 0 },
-  { id: "W-102", type: "Washer", floor: "1st floor", status: "In use", remaining: 18, queue: 2 },
-  { id: "W-103", type: "Washer", floor: "1st floor", status: "Available", queue: 1 },
-  { id: "W-104", type: "Washer", floor: "1st floor", status: "Maintenance", queue: 0 },
-  { id: "D-101", type: "Dryer", floor: "1st floor", status: "Available", queue: 0 },
-  { id: "D-102", type: "Dryer", floor: "1st floor", status: "In use", remaining: 7, queue: 1 },
-  { id: "D-103", type: "Dryer", floor: "1st floor", status: "Available", queue: 0 },
-  { id: "D-104", type: "Dryer", floor: "1st floor", status: "In use", remaining: 31, queue: 0 },
-];
+const CURRENT_USER_NAME = "Jamie Davis";
+
+function floorLabel(floorNumber) {
+  const remainder = floorNumber % 100;
+  const suffix = remainder >= 11 && remainder <= 13
+    ? "th"
+    : ({ 1: "st", 2: "nd", 3: "rd" }[floorNumber % 10] || "th");
+  return `${floorNumber}${suffix} floor`;
+}
+
+function mapMachine(record) {
+  return {
+    id: record.machine_number,
+    type: record.type,
+    floor: floorLabel(record.floor_number),
+    status: record.status,
+    remaining: record.remaining_minutes,
+    queue: record.queue_count,
+    activeCycleId: record.active_cycle_id,
+    activeUserName: record.active_user_name,
+    reservationId: record.reservation_id,
+  };
+}
 
 function Icon({ name, size = 20 }) {
   const common = {
@@ -41,9 +55,19 @@ function Icon({ name, size = 20 }) {
   return <svg {...common}>{paths[name]}</svg>;
 }
 
-function MachineCard({ machine, onAction }) {
-  const inUse = machine.status === "In use";
+function MachineCard({ machine, onAction, pending }) {
+  const inUse = machine.status === "In Use";
   const maintenance = machine.status === "Maintenance";
+  const ownCycle = inUse && machine.activeUserName === CURRENT_USER_NAME;
+  const actionLabel = maintenance
+    ? "Unavailable"
+    : inUse
+      ? ownCycle
+        ? "Complete cycle"
+        : machine.reservationId
+          ? "Leave queue"
+          : "Join queue"
+      : "Start cycle";
 
   return (
     <article className={`machine-card${inUse ? " machine-card-active" : ""}`}>
@@ -78,13 +102,13 @@ function MachineCard({ machine, onAction }) {
         )}
         <button
           className={`machine-action${inUse ? " action-quiet" : ""}`}
-          disabled={maintenance}
-          onClick={() => onAction(machine.id)}
-          aria-label={inUse ? `Join queue for ${machine.id}` : `Start a cycle on ${machine.id}`}
+          disabled={maintenance || pending}
+          onClick={() => onAction(machine)}
+          aria-label={`${actionLabel} on ${machine.id}`}
           title={maintenance ? "This machine is being serviced" : undefined}
         >
-          {maintenance ? "Unavailable" : inUse ? "Join queue" : "Start cycle"}
-          {!maintenance && <Icon name={inUse ? "plus" : "chevron"} size={16} />}
+          {pending ? "Please wait…" : actionLabel}
+          {!maintenance && <Icon name={ownCycle ? "check" : inUse ? "plus" : "chevron"} size={16} />}
         </button>
       </div>
     </article>
@@ -92,9 +116,31 @@ function MachineCard({ machine, onAction }) {
 }
 
 export default function App() {
-  const [machines, setMachines] = useState(initialMachines);
+  const [machines, setMachines] = useState([]);
   const [filter, setFilter] = useState("All machines");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [pendingMachineId, setPendingMachineId] = useState(null);
+
+  const loadMachines = useCallback(async () => {
+    try {
+      const query = new URLSearchParams({ user_name: CURRENT_USER_NAME });
+      const records = await apiRequest(`/machines?${query}`);
+      setMachines(records.map(mapMachine));
+      setLoadError("");
+    } catch (error) {
+      setLoadError(error.message);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadMachines();
+    const intervalId = window.setInterval(loadMachines, 30_000);
+    return () => window.clearInterval(intervalId);
+  }, [loadMachines]);
 
   const filteredMachines = useMemo(() => {
     if (filter === "Washers") return machines.filter((machine) => machine.type === "Washer");
@@ -103,27 +149,45 @@ export default function App() {
   }, [filter, machines]);
 
   const availableCount = machines.filter((machine) => machine.status === "Available").length;
-  const runningCount = machines.filter((machine) => machine.status === "In use").length;
+  const runningCount = machines.filter((machine) => machine.status === "In Use").length;
   const queueCount = machines.reduce((total, machine) => total + machine.queue, 0);
 
-  function handleMachineAction(machineId) {
-    const selected = machines.find((machine) => machine.id === machineId);
-    if (!selected) return;
-
-    if (selected.status === "In use") {
-      setMachines((current) => current.map((machine) =>
-        machine.id === machineId ? { ...machine, queue: machine.queue + 1 } : machine
-      ));
-      setNotice(`You’ve joined the queue for ${machineId}.`);
-      return;
+  async function handleMachineAction(machine) {
+    setPendingMachineId(machine.id);
+    setNotice(null);
+    try {
+      if (machine.status === "Available") {
+        await apiRequest("/cycles/start", {
+          method: "POST",
+          body: JSON.stringify({
+            machine_number: machine.id,
+            user_name: CURRENT_USER_NAME,
+          }),
+        });
+        setNotice({ message: `Your ${machine.id} cycle has started.` });
+      } else if (machine.activeUserName === CURRENT_USER_NAME && machine.activeCycleId) {
+        await apiRequest(`/cycles/complete/${machine.activeCycleId}`, { method: "PUT" });
+        setNotice({ message: `Your ${machine.id} cycle is complete.` });
+      } else if (machine.reservationId) {
+        const query = new URLSearchParams({ user_name: CURRENT_USER_NAME });
+        await apiRequest(`/reservations/${machine.reservationId}?${query}`, { method: "DELETE" });
+        setNotice({ message: `You left the queue for ${machine.id}.` });
+      } else {
+        await apiRequest("/reservations", {
+          method: "POST",
+          body: JSON.stringify({
+            machine_number: machine.id,
+            user_name: CURRENT_USER_NAME,
+          }),
+        });
+        setNotice({ message: `You joined the queue for ${machine.id}.` });
+      }
+      await loadMachines();
+    } catch (error) {
+      setNotice({ message: error.message, isError: true });
+    } finally {
+      setPendingMachineId(null);
     }
-
-    setMachines((current) => current.map((machine) =>
-      machine.id === machineId
-        ? { ...machine, status: "In use", remaining: machine.type === "Washer" ? 38 : 45 }
-        : machine
-    ));
-    setNotice(`Your ${machineId} cycle is ready to go.`);
   }
 
   return (
@@ -140,11 +204,6 @@ export default function App() {
           <a className="nav-item" href="#activity"><Icon name="history" />My activity</a>
         </nav>
         <div className="sidebar-bottom">
-          <div className="sidebar-tip">
-            <span className="tip-icon"><Icon name="sparkles" size={18} /></span>
-            <p className="tip-title">Laundry day, made easy.</p>
-            <p className="tip-copy">Check availability before you head down.</p>
-          </div>
           <a className="nav-item help-link" href="#help"><Icon name="help" />Help &amp; support</a>
           <div className="profile">
             <div className="avatar">JD</div>
@@ -217,25 +276,39 @@ export default function App() {
               </div>
             </div>
             <div className="machine-grid">
-              {filteredMachines.map((machine) => (
-                <MachineCard key={machine.id} machine={machine} onAction={handleMachineAction} />
-              ))}
+              {isLoading ? (
+                <p className="load-message">Loading machine availability…</p>
+              ) : filteredMachines.length > 0 ? (
+                filteredMachines.map((machine) => (
+                  <MachineCard
+                    key={machine.id}
+                    machine={machine}
+                    onAction={handleMachineAction}
+                    pending={pendingMachineId === machine.id}
+                  />
+                ))
+              ) : (
+                <p className="load-message">
+                  {loadError ? "Machine availability could not be loaded." : "No machines to show."}
+                </p>
+              )}
             </div>
-            <div className="refresh-note"><span className="refresh-indicator" />Sample room data · machine actions are preview-only</div>
+            {loadError && <p className="load-error" role="alert">Could not refresh availability: {loadError}</p>}
+            <div className="refresh-note"><span className="refresh-indicator" />Availability refreshes every 30 seconds</div>
           </section>
 
           <section className="activity-banner" id="activity">
             <span className="banner-icon"><Icon name="sparkles" size={21} /></span>
             <div><strong>Make the most of your laundry time</strong><p>We’ll let you know when your machine is almost done.</p></div>
-            <button onClick={() => setNotice("Alerts will be available when this room is connected to the laundry service.")}>Set up alerts <Icon name="chevron" size={16} /></button>
+            <button onClick={() => setNotice({ message: "Alerts are not available yet." })}>Set up alerts <Icon name="chevron" size={16} /></button>
           </section>
         </div>
       </main>
       {notice && (
-        <div className="toast" role="status">
+        <div className={`toast${notice.isError ? " toast-error" : ""}`} role={notice.isError ? "alert" : "status"}>
           <span className="toast-check"><Icon name="check" size={15} /></span>
-          {notice}
-          <button onClick={() => setNotice("")} aria-label="Dismiss notification">×</button>
+          {notice.message}
+          <button onClick={() => setNotice(null)} aria-label="Dismiss notification">×</button>
         </div>
       )}
     </div>
