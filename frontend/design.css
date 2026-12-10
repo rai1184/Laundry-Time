@@ -51,7 +51,6 @@ button:focus-visible, a:focus-visible { outline: 3px solid #78b6d5; outline-offs
 .nav-item.selected { color: #fff; background: #31536b; font-weight: 600; }
 .nav-item svg { flex: 0 0 auto; }
 .sidebar-bottom { margin-top: auto; }
-.help-link { margin-bottom: 15px; }
 .profile { display: flex; align-items: center; gap: 10px; border-top: 1px solid #3a4d5b; padding: 15px 1px 0; }
 .avatar { width: 34px; height: 34px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; background: #d9e3e9; color: #294154; font-size: 11px; font-weight: 700; }
 .profile-copy { display: grid; gap: 3px; min-width: 0; }
@@ -129,11 +128,6 @@ h2 { margin: 0; color: #263844; font-size: 18px; font-weight: 650; letter-spacin
 .machine-action:disabled { border-color: #e2e6e8; background: #f1f3f4; color: #89949a; cursor: not-allowed; }
 .refresh-note { display: flex; align-items: center; gap: 7px; margin-top: 12px; color: #7c8991; font-size: 9px; }
 .refresh-indicator { width: 6px; height: 6px; background: #84949e; }
-.activity-banner { display: flex; align-items: center; gap: 12px; min-height: 70px; padding: 12px 15px; border: 1px solid #dce4e8; border-radius: 5px; background: #eaf0f3; }
-.banner-icon { display: grid; place-items: center; width: 37px; height: 37px; flex: 0 0 auto; border-radius: 5px; background: #dce8ee; color: #3d718d; }
-.activity-banner strong { color: #344c5b; font-size: 11px; font-weight: 650; }
-.activity-banner p { margin: 4px 0 0; color: #6d7f89; font-size: 10px; }
-.activity-banner button { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; padding: 8px 4px 8px 10px; border: 0; background: transparent; color: #285e7e; font-size: 10px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .toast { position: fixed; right: 22px; bottom: 22px; z-index: 5; display: flex; align-items: center; gap: 10px; max-width: min(420px, calc(100vw - 32px)); padding: 12px 14px; border: 1px solid #d9e2e7; border-radius: 6px; background: #fff; box-shadow: 0 8px 24px rgba(28, 44, 55, .14); color: #3e515d; font-size: 12px; animation: toast-in .2s ease-out; }
 .toast-check { display: grid; place-items: center; width: 22px; height: 22px; flex: 0 0 auto; border-radius: 50%; background: #eaf4ee; color: #287c58; }
 .toast-error .toast-check { background: #f8eae7; color: #a1483b; }
@@ -162,7 +156,6 @@ h2 { margin: 0; color: #263844; font-size: 18px; font-weight: 650; letter-spacin
   .side-nav { justify-items: center; width: 100%; }
   .profile-copy, .profile-menu { display: none; }
   .sidebar-bottom { width: 100%; display: flex; flex-direction: column; align-items: center; }
-  .help-link { display: flex; margin: 0 0 17px; }
   .profile { justify-content: center; width: 100%; padding-top: 13px; }
   .main-content { margin-left: 70px; }
 }
@@ -188,7 +181,4 @@ h2 { margin: 0; color: #263844; font-size: 18px; font-weight: 650; letter-spacin
   .filter-tabs { width: 100%; }
   .filter-tab { flex: 1; padding-right: 5px; padding-left: 5px; }
   .machine-grid { grid-template-columns: 1fr; }
-  .activity-banner { align-items: flex-start; flex-wrap: wrap; gap: 10px; }
-  .activity-banner > div { flex: 1; min-width: 140px; padding-top: 3px; }
-  .activity-banner button { margin-left: 47px; padding-top: 0; }
 }

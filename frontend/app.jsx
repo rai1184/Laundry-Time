@@ -226,10 +226,8 @@ export default function App() {
         <nav className="side-nav" aria-label="Main navigation">
           <a className="nav-item selected" href="#dashboard"><Icon name="grid" />Overview</a>
           <a className="nav-item" href="#machines"><Icon name="washer" />Machines</a>
-          <a className="nav-item" href="#activity"><Icon name="history" />My activity</a>
         </nav>
         <div className="sidebar-bottom">
-          <a className="nav-item help-link" href="#help"><Icon name="help" />Help &amp; support</a>
           <div className="profile">
             <div className="avatar">JD</div>
             <div className="profile-copy"><strong>Jamie Davis</strong><span>Maple Hall · Room 204</span></div>
@@ -320,12 +318,6 @@ export default function App() {
             </div>
             {loadError && <p className="load-error" role="alert">Could not refresh availability: {loadError}</p>}
             <div className="refresh-note"><span className="refresh-indicator" />Availability refreshes every 30 seconds</div>
-          </section>
-
-          <section className="activity-banner" id="activity">
-            <span className="banner-icon"><Icon name="sparkles" size={21} /></span>
-            <div><strong>Make the most of your laundry time</strong><p>We’ll let you know when your machine is almost done.</p></div>
-            <button onClick={() => setNotice({ message: "Alerts are not available yet." })}>Set up alerts <Icon name="chevron" size={16} /></button>
           </section>
         </div>
       </main>
